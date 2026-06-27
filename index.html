@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>儿童脓毒性休克发生风险预测系统</title>
+    <style>
+        :root {
+            --primary-color: #2b5c8f;
+            --secondary-color: #4a90e2;
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 650px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        h2 {
+            text-align: center;
+            color: var(--primary-color);
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 15px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #444;
+        }
+
+        .label-desc {
+            font-weight: normal;
+            font-size: 12px;
+            color: #888;
+            margin-left: 5px;
+        }
+
+        input[type="number"], select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="number"]:focus, select:focus {
+            outline: none;
+            border-color: var(--secondary-color);
+        }
+
+        button {
+            width: 100%;
+            background-color: var(--primary-color);
+            color: white;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            margin-top: 15px;
+        }
+
+        button:hover {
+            background-color: var(--secondary-color);
+        }
+
+        /* 结果展示区域 */
+        .result-container {
+            margin-top: 30px;
+            padding: 20px;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+            border: 1px solid #e0e0e0;
+            display: none; /* 默认隐藏 */
+        }
+
+        .result-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: var(--primary-color);
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .probability-value {
+            font-size: 36px;
+            font-weight: 800;
+            text-align: center;
+            margin: 10px 0;
+        }
+
+        /* 概率颜色的动态反馈 */
+        .prob-low { color: #2ecc71; }
+        .prob-medium { color: #f39c12; }
+        .prob-high { color: #e74c3c; }
+
+        .result-desc {
+            font-size: 14px;
+            color: #555;
+            text-align: justify;
+        }
+
+        .footer {
+            margin-top: 40px;
+            font-size: 11px;
+            color: #999;
+            text-align: center;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>儿童脓毒性休克风险预测</h2>
+    <div class="subtitle">基于机器学习临床决策辅助系统（学术研究版）</div>
+
+    <form id="predictionForm" onsubmit="event.preventDefault(); calculateRisk();">
+        
+        <!-- 示例指标 1：年龄 -->
+        <div class="form-group">
+            <label for="age">年龄<span class="label-desc">(岁)</span></label>
+            <input type="number" id="age" min="0" max="18" step="0.1" placeholder="请输入患儿年龄，例如 3.5" required>
+        </div>
+
+        <!-- 示例指标 2：呼吸频率 -->
+        <div class="form-group">
+            <label for="rr">呼吸频率 (RR)<span class="label-desc">(次/分)</span></label>
+            <input type="number" id="rr" min="0" max="100" placeholder="请输入呼吸频率" required>
+        </div>
+
+        <!-- 示例指标 3：乳酸 -->
+        <div class="form-group">
+            <label for="lac">血乳酸 (Lactate)<span class="label-desc">(mmol/L)</span></label>
+            <input type="number" id="lac" min="0" max="30" step="0.1" placeholder="请输入血乳酸浓度" required>
+        </div>
+
+        <!-- 示例指标 4：精神状态 (分类变量) -->
+        <div class="form-group">
+            <label for="gcs">意识状态评估</label>
+            <select id="gcs" required>
+                <option value="" disabled selected>请选择状态</option>
+                <option value="15">神志清楚 (GCS = 15)</option>
+                <option value="12">轻-中度意识障碍 (GCS 9-14)</option>
+                <option value="8">重度意识障碍 (GCS ≤ 8)</option>
+            </select>
+        </div>
+
+        <button type="submit">评估发生风险</button>
+    </form>
+
+    <!-- 结果区域 -->
+    <div class="result-container" id="resultArea">
+        <div class="result-title">预测发生脓毒性休克的概率</div>
+        <div class="probability-value" id="probText">0.0%</div>
+        <p class="result-desc" id="descText"></p>
+    </div>
+
+    <!-- 免责声明 -->
+    <div class="footer">
+        <strong>免责声明：</strong> 本网页属于医学临床研究的预测模型展示界面。计算结果仅供学术交流与决策参考，不能替代临床医生的诊断以及专业医疗建议。
+    </div>
+</div>
+
+<script>
+    // 逻辑回归 sigmoid 函数：负责将 XGBoost 树输出的 score 映射为 0-1 之间的概率
+    function sigmoid(x) {
+        return 1 / (1 + Math.exp(-x));
+    }
+
+    // 核心函数：XGBoost 模型的前端决策计算
+    // 在实际研究中，可以使用 Python 库（如 `m2cgen`）直接将训练好的 XGBoost 导出为原生 JS 代码，直接替换本函数。
+    function predictXGBoost(age, rr, lac, gcs) {
+        // 1. 设置 XGBoost 的基础分数（base_score，默认通常为 0.5，对应的 log-odds 为 0）
+        let logOdds = 0.0; 
+
+        // 2. 模拟 XGBoost 中的决策树逻辑（这里仅做结构示意，你需要填入你模型实际生成的树）
+        // 树 1
+        if (lac > 2.0) {
+            if (gcs <= 12) {
+                logOdds += 0.45;
+            } else {
+                logOdds += 0.15;
+            }
+        } else {
+            logOdds -= 0.35;
+        }
+
+        // 树 2
+        if (rr > 30) {
+            if (age < 2.0) {
+                logOdds += 0.3;
+            } else {
+                logOdds += 0.1;
+            }
+        } else {
+            logOdds -= 0.2;
+        }
+
+        // 树 3
+        if (lac > 4.0) {
+            logOdds += 0.5;
+        } else {
+            logOdds -= 0.1;
+        }
+
+        // 3. 将 log-odds 转换为概率分数
+        return sigmoid(logOdds);
+    }
+
+    // 执行计算与结果渲染
+    function calculateRisk() {
+        // 获取用户输入的数值
+        const age = parseFloat(document.getElementById('age').value);
+        const rr = parseFloat(document.getElementById('rr').value);
+        const lac = parseFloat(document.getElementById('lac').value);
+        const gcs = parseFloat(document.getElementById('gcs').value);
+
+        // 调用算法获取概率
+        const probability = predictXGBoost(age, rr, lac, gcs);
+
+        // 转换成百分比格式
+        const probPercent = (probability * 100).toFixed(1) + '%';
+
+        // 显示结果容器
+        const resultArea = document.getElementById('resultArea');
+        const probText = document.getElementById('probText');
+        const descText = document.getElementById('descText');
+        
+        resultArea.style.display = 'block';
+        probText.innerText = probPercent;
+
+        // 根据概率值高低调整文字颜色和评估意见
+        probText.className = 'probability-value'; // 重置
+        if (probability < 0.3) {
+            probText.classList.add('prob-low');
+            descText.innerHTML = "预测结果提示该患儿发生脓毒性休克的<strong>风险较低</strong>。请结合患儿临床实际表现，继续严密监测各项生命体征。";
+        } else if (probability >= 0.3 && probability < 0.6) {
+            probText.classList.add('prob-medium');
+            descText.innerHTML = "预测结果提示该患儿发生脓毒性休克的<strong>风险中等</strong>。建议临床对靶器官通气、灌注情况做进一步细致评估，注意复查乳酸。";
+        } else {
+            probText.classList.add('prob-high');
+            descText.innerHTML = "预测结果提示该患儿发生脓毒性休克的<strong>风险极高</strong>！建议临床密切关注器官灌注指标，及时予以液体复苏或血管活性药物，密切监护。";
+        }
+
+        // 滚动到结果区域
+        resultArea.scrollIntoView({ behavior: 'smooth' });
+    }
+</script>
+
+</body>
+</html>
